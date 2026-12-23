@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet Wallboard | Engel Tech</title>
+  <link rel="icon" href="/engel-mark.png">
+  <link rel="stylesheet" href="/wallboard.css">
+  <script src="/fleet-data.js" defer></script>
+  <script src="/wallboard-layout.js" defer></script>
+  <script src="/wallboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="/engel-mark.png" alt="">Engel Tech <span>Level-Dash</span></div>
+    <div class="top-actions">
+      <button id="fullscreen" type="button" hidden>Full screen</button>
+      <button id="layout-settings" class="icon-button" disabled type="button" aria-label="Edit wallboard layout" aria-controls="layout-editor" aria-expanded="false" title="Edit wallboard layout"><span aria-hidden="true">⚙</span></button>
+    </div>
+  </header>
+  <main>
+    <p id="notice" role="alert" hidden></p>
+    <noscript>Enable JavaScript to load the fleet wallboard.</noscript>
+    <section id="layout-editor" aria-label="Wallboard layout settings" hidden>
+      <div class="editor-heading">
+        <div><h2>Edit layout</h2><p>Drag to move or resize in half-unit steps. The widget grid is 4 units wide and 3 units high. The title and clock sit in the header. Edit names directly in each widget.</p></div>
+        <div class="editor-actions">
+          <button id="layout-reset" type="button">Reset to default</button>
+          <button id="layout-cancel" type="button">Cancel</button>
+          <button id="layout-save" class="primary-button" type="button">Save layout</button>
+        </div>
+      </div>
+      <div class="layout-fields layout-widget-actions">
+        <label>On the wallboard<select id="layout-widget"></select></label>
+        <button id="layout-remove" type="button">Remove widget</button>
+        <label>Available widgets<select id="layout-available"></select></label>
+        <button id="layout-add" type="button">Add widget</button>
+      </div>
+      <div class="layout-fields" id="layout-geometry">
+        <label>Column<input id="layout-x" type="number" min="1" step="0.5"></label>
+        <label id="layout-row-field">Row<input id="layout-y" type="number" min="1" step="0.5"></label>
+        <label>Width (units)<input id="layout-w" type="number" min="0.5" step="0.5"></label>
+        <label id="layout-height-field">Height (units)<input id="layout-h" type="number" min="0.5" step="0.5"></label>
+      </div>
+      <p id="layout-status" role="status"></p>
+    </section>
+    <div id="wallboard">
+    <div id="wallboard-header" class="wallboard-header">
+      <section class="banner-widget" data-widget="title"><h1><span data-widget-title>Fleet monitoring</span></h1></section>
+      <section class="clock-widget banner-widget" data-widget="clock">
+        <h2><span data-widget-title>Local time</span></h2><time id="clock"></time>
+      </section>
+    </div>
+    <div id="wallboard-grid" class="wallboard-grid">
+      <article class="metric good" data-widget="server-online">
+        <h2><i class="type-icon server" aria-hidden="true"></i> <span data-widget-title>Servers online</span></h2>
+        <strong id="server-online">—</strong><p id="server-online-share">Waiting for device types</p>
+      </article>
+      <article class="metric" id="server-offline-card" data-widget="server-offline">
+        <h2><i class="type-icon server" aria-hidden="true"></i> <span data-widget-title>Servers offline</span></h2>
+        <strong id="server-offline">—</strong><p id="server-offline-detail">Waiting for device types</p>
+      </article>
+      <article class="metric good" data-widget="workstation-online">
+        <h2><i class="type-icon workstation" aria-hidden="true"></i> <span data-widget-title>Workstations online</span></h2>
+        <strong id="workstation-online">—</strong><p id="workstation-online-share">Waiting for device types</p>
+      </article>
+      <article class="metric" data-widget="workstation-offline">
+        <h2><i class="type-icon workstation" aria-hidden="true"></i> <span data-widget-title>Workstations offline</span></h2>
+        <strong id="workstation-offline">—</strong><p id="workstation-offline-detail">Waiting for device types</p>
+      </article>
+      <article class="metric" data-widget="fleet">
+        <h2><span data-widget-title>Total devices</span></h2><strong id="total">—</strong><p id="fleet-status">Waiting for inventory</p>
+      </article>
+      <article class="metric metric-with-filters warning" data-widget="high-usage">
+        <header>
+          <h2><span data-widget-title>High usage</span></h2>
+          <div class="watch-filters" role="group" aria-label="High usage count device types">
+            <label><input id="high-usage-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="high-usage-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+        </header>
+        <strong id="high" role="status">—</strong>
+        <p id="coverage">CPU, RAM, or disk ≥ 85%</p>
+      </article>
+      <article class="metric metric-with-filters warning" data-widget="update-count">
+        <header>
+          <h2><span data-widget-title>Pending updates</span></h2>
+          <div class="watch-filters" role="group" aria-label="Pending update count device types">
+            <label><input id="update-count-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="update-count-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+        </header>
+        <strong id="pending-updates" role="status">—</strong>
+        <p id="pending-updates-stale" hidden>Stale</p>
+      </article>
+      <section class="panel chart" data-widget="connectivity" aria-labelledby="connectivity-title">
+        <header><h2 id="connectivity-title"><span data-widget-title>Online trend</span></h2><span>Online share</span></header>
+        <canvas id="connectivity-graph" role="img" aria-label="Server and workstation online share over the last 15 minutes"></canvas>
+        <div class="chart-times"><span>15 min ago</span><span>Now</span></div>
+        <div class="chart-legend"><span>Servers</span><span class="ram">Workstations</span></div>
+      </section>
+      <section class="panel chart" data-widget="utilization" aria-labelledby="utilization-title">
+        <header><h2 id="utilization-title"><span data-widget-title>Peak usage trend</span></h2><span>Highest online readings</span></header>
+        <canvas id="utilization-graph" role="img" aria-label="Highest CPU, RAM, and disk percentages over the last 15 minutes"></canvas>
+        <div class="chart-times"><span>15 min ago</span><span>Now</span></div>
+        <div class="chart-legend"><span class="cpu">CPU</span><span class="ram">RAM</span><span class="disk">Disk space</span></div>
+      </section>
+      <section class="panel watch-panel" data-widget="offline-watch" aria-labelledby="offline-title">
+        <header>
+          <h2 id="offline-title"><span data-widget-title>Offline devices</span></h2>
+          <div class="watch-filters" role="group" aria-label="Filter offline devices">
+            <label><input id="offline-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="offline-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+        </header>
+        <ol id="offline-list" class="watch-list"><li class="empty">Waiting for inventory…</li></ol>
+      </section>
+      <section class="panel watch-panel" data-widget="utilization-watch" aria-labelledby="pressure-title">
+        <header>
+          <h2 id="pressure-title"><span data-widget-title>Busiest devices</span></h2>
+          <div class="watch-filters" role="group" aria-label="Filter busiest devices">
+            <label><input id="utilization-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="utilization-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+        </header>
+        <ol id="pressure" class="watch-list"><li class="empty">Waiting for readings…</li></ol>
+      </section>
+      <section class="panel watch-panel" data-widget="uptime-watch" aria-labelledby="uptime-title">
+        <header>
+          <h2 id="uptime-title"><span data-widget-title>Longest uptime</span></h2>
+          <div class="watch-filters" role="group" aria-label="Uptime device types">
+            <label><input id="uptime-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="uptime-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+        </header>
+        <ol id="uptime-list" class="watch-list"><li class="empty">Waiting for boot times…</li></ol>
+      </section>
+      <section class="panel watch-panel" data-widget="updates-watch" aria-labelledby="updates-title">
+        <header>
+          <h2 id="updates-title"><span data-widget-title>Updates by device</span></h2>
+          <div class="watch-filters" role="group" aria-label="Filter devices with updates">
+            <label><input id="updates-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="updates-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+          <span id="updates-summary" role="status">Checking Level…</span>
+        </header>
+        <ol id="updates-list" class="watch-list"><li class="empty">Waiting for update counts…</li></ol>
+      </section>
+    </div>
+    </div>
+    <p id="wallboard-empty" hidden>No widgets on the wallboard. Open Settings to add one.</p>
+    <template id="parked-widgets"></template>
+    <footer><span>Level RMM · Refreshes every minute</span><span id="sync" role="status">Connecting to Level…</span><span id="detail-sync"></span><span id="watch-filter-error" role="status" hidden></span></footer>
+  </main>
+</body>
+</html>

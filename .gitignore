@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+
+# Local CLI and wallboard state if someone puts it inside the checkout.
+.lvl/
+wallboard.json
+*-filters.json
+*.log
