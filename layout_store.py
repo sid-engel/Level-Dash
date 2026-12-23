@@ -14,6 +14,7 @@ WIDGETS = {
     "title", "clock", "server-online", "server-offline", "fleet", "high-usage",
     "workstation-online", "workstation-offline",
     "connectivity", "utilization", "offline-watch", "utilization-watch", "uptime-watch", "updates-watch", "update-count",
+    "alerts-watch",
 }
 
 
@@ -31,7 +32,9 @@ def validate_layout(layout, *, allow_legacy=False):
     widgets = layout.get("widgets")
     if not isinstance(widgets, dict):
         raise ValueError("Invalid wallboard widgets")
-    legacy_optional = {"uptime-watch", "workstation-online", "workstation-offline", "updates-watch", "update-count"}
+    legacy_optional = {
+        "uptime-watch", "workstation-online", "workstation-offline", "updates-watch", "update-count", "alerts-watch",
+    }
     valid_ids = widgets.keys() <= WIDGETS
     if not valid_ids or (version < 5 and not WIDGETS - legacy_optional <= widgets.keys()):
         raise ValueError("Invalid wallboard widgets")

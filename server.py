@@ -29,6 +29,8 @@ FIELDS = ("id", "name", "group", "online")
 DETAIL_FIELDS = ("online", "type", "lastSeenAt", "uptimeStartedAt", "lastRebootAt")
 USAGE_FIELDS = ("cpuPercent", "memoryPercent", "diskUsedBytes", "diskSizeBytes")
 UPDATE_FIELDS = ("name", "group", "type", "availableCount")
+ALERT_FIELDS = ("id", "severity", "name", "deviceId", "device", "resolved", "startedAt", "resolvedAt")
+SEVERITIES = {"INFORMATION", "WARNING", "CRITICAL", "EMERGENCY"}
 
 
 def run_level(command):
@@ -134,6 +136,55 @@ class Inventory:
             self.error = None
 
 
+class Alerts:
+    """Active alerts plus the most recent resolved ones, newest first."""
+
+    def __init__(self, command, *, recent=25, cache_seconds=50):
+        base = [*command, "alert", "list", "--sort", "started_at", "--direction", "desc", "-o", "json"]
+        self.queries = (
+            [*base, "--status", "active", "--limit", "100"],
+            [*base, "--status", "resolved", "--limit", str(recent)],
+        )
+        self.cache_seconds = cache_seconds
+        self.lock = Lock()
+        self.snapshot = None
+        self.error = None
+        self.retry_at = 0
+
+    def read(self):
+        with self.lock:
+            if monotonic() >= self.retry_at:
+                self.refresh()
+                self.retry_at = monotonic() + (5 if self.error else self.cache_seconds)
+            return {**(self.snapshot or {}), "error": self.error}
+
+    def refresh(self):
+        try:
+            active, resolved = (run_level(query) for query in self.queries)
+            alerts = []
+            for row in [*active["list"], *resolved["list"]]:
+                alert = {key: row.get(key) for key in ALERT_FIELDS}
+                if alert["severity"] not in SEVERITIES or type(alert["resolved"]) is not bool:
+                    raise ValueError("Unexpected alert format")
+                alerts.append(alert)
+        except subprocess.CalledProcessError as exc:
+            if "not logged in" in exc.stderr.lower():
+                self.error = "Sign in with lvl auth login, then refresh."
+            else:
+                self.error = "Level alerts unavailable. Check your Level session and connection."
+        except subprocess.TimeoutExpired:
+            self.error = "Level took too long to respond. Try refreshing."
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            self.error = "Could not read Level alerts. Check the Level CLI."
+        else:
+            self.snapshot = {
+                "alerts": alerts,
+                "activeCount": active["count"],
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
+            }
+            self.error = None
+
+
 class Handler(BaseHTTPRequestHandler):
     def version_string(self):
         return "Level-Dash"
@@ -205,6 +256,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/updates":
             data = self.server.updates.read()
             self.reply_json(200 if "devices" in data else 503, data)
+        elif self.path == "/api/alerts":
+            data = self.server.alerts.read()
+            self.reply_json(200 if "alerts" in data else 503, data)
         elif self.path in self.server.settings_files:
             try:
                 options = {"allow_legacy": True} if self.path == "/api/layout" else {}
@@ -247,7 +301,7 @@ def main():
                 "/api/layout": SettingsFile("wallboard.json", validate_layout),
                 **{
                     f"/api/{watch}-filters": SettingsFile(f"{watch}-filters.json", validate_device_type_filters)
-                    for watch in ("uptime", "offline", "utilization", "updates", "update-count", "high-usage")
+                    for watch in ("uptime", "offline", "utilization", "updates", "update-count", "high-usage", "alerts")
                 },
             }
             server.device_stats = DeviceStats(command, executor)
@@ -256,6 +310,7 @@ def main():
                 [*command, "update", "device", "list", "--limit", "all", "-o", "json"],
                 fields=UPDATE_FIELDS, subject="update inventory", cache_seconds=50,
             )
+            server.alerts = Alerts(command)
             print(f"Level-Dash is listening at http://127.0.0.1:{args.port}", flush=True)
             with FleetMonitor(server.inventory, server.device_stats) as monitor:
                 server.fleet = monitor

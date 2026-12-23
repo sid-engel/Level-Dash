@@ -383,3 +383,33 @@ footer { font-size: .82rem; padding-top: 12px; }
   background: var(--panel);
   font-size: .58rem;
 }
+
+#alerts-summary { display: inline; color: var(--muted); font-size: clamp(.64rem, 7cqh, .85rem); }
+#alerts-summary.has-active { color: var(--warn); }
+#alerts-summary.stale { color: var(--warn); }
+.severity {
+  flex: none;
+  min-width: 6.2em;
+  padding: 2px 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  text-align: center;
+  font-size: clamp(.6rem, min(6.5cqh, 3.8cqw), .8rem);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.severity.information { color: #a9cff5; }
+.severity.warning { color: var(--warn); }
+.severity.critical, .severity.emergency { color: #f29b8f; }
+.severity.emergency { background: rgba(242, 155, 143, .16); }
+.watch-list li.resolved .severity { opacity: .55; }
+.alert-time {
+  color: var(--warn);
+  font-size: clamp(.69rem, min(9.5cqh, 5.6cqw), 1.25rem);
+  white-space: nowrap;
+}
+.watch-list li.resolved .alert-time { color: var(--muted); }
+@container (max-width: 240px) {
+  .severity { min-width: 0; padding-inline: 3px; }
+}

@@ -29,6 +29,7 @@ const watchFilters = Object.fromEntries([
   ["high-usage", "High usage", renderPressure],
   ["updates", "Updates by device", renderUpdates, () => lastUpdatesSnapshot],
   ["update-count", "Pending updates", renderUpdateCount, () => lastUpdatesSnapshot],
+  ["alerts", "Recent alerts", renderAlerts, () => lastAlertsSnapshot],
 ].map(([id, label, render, snapshot = () => watchSnapshot]) => [id, {
   label, render, snapshot, endpoint: `/api/${id}-filters`,
   controls: { servers: el(`${id}-servers`), workstations: el(`${id}-workstations`) },
@@ -321,6 +322,77 @@ async function refreshUpdates() {
   }
 }
 
+const alertsWidget = el("alerts-list").closest("[data-widget]");
+const severityRank = { EMERGENCY: 4, CRITICAL: 3, WARNING: 2, INFORMATION: 1 };
+const severityLabel = { EMERGENCY: "Emergency", CRITICAL: "Critical", WARNING: "Warning", INFORMATION: "Info" };
+let refreshingAlerts = false;
+let lastAlertsSnapshot;
+
+function renderAlerts(alerts, activeCount, stale) {
+  const watch = watchFilters.alerts;
+  const [devices = [], summaries = {}] = watchSnapshot || [];
+  const byId = new Map(devices.map((device) => [device.id, device]));
+  const shown = alerts.flatMap((alert) => {
+    const type = summaries[alert.deviceId]?.type;
+    if (!matchesType(watch, type)) return [];
+    const at = Date.parse(alert.resolved ? alert.resolvedAt : alert.startedAt);
+    return [{ alert, type, at, started: Date.parse(alert.startedAt) }];
+  }).sort((a, b) => Number(a.alert.resolved) - Number(b.alert.resolved)
+    || (a.alert.resolved ? 0 : severityRank[b.alert.severity] - severityRank[a.alert.severity])
+    || (b.started || 0) - (a.started || 0));
+  const summary = el("alerts-summary");
+  summary.textContent = `${number.format(activeCount)} active${stale ? " · stale" : ""}`;
+  summary.classList.toggle("stale", stale);
+  summary.classList.toggle("has-active", activeCount > 0);
+  const rows = shown.slice(0, displayed).map(({ alert, type, at }) => {
+    const row = node("li", "", alert.resolved ? "resolved" : "active");
+    const identity = node("div", "", "device-identity");
+    const label = node("div", "", "device-label");
+    const name = node("strong", alert.name || "Alert", "device-name");
+    name.title = name.textContent;
+    const device = byId.get(alert.deviceId);
+    const where = [alert.device || device?.name || "Unknown device", device?.group?.join(" / ")].filter(Boolean).join(" · ");
+    label.append(name, node("span", where, "device-group"));
+    const badge = node("span", severityLabel[alert.severity], `severity ${alert.severity.toLowerCase()}`);
+    identity.append(badge, label);
+    const when = node("span", `${alert.resolved ? "Resolved" : "Active"} ${shortAge(at)}`, "alert-time");
+    if (Number.isFinite(at)) when.title = new Date(at).toLocaleString();
+    row.append(identity, when);
+    return row;
+  });
+  showRows("alerts-list", rows, watchEmpty(watch, "No recent alerts for matching devices."));
+}
+
+function shortAge(at) {
+  if (!Number.isFinite(at) || at <= 0) return "";
+  const minutes = Math.max(0, Math.floor((Date.now() - at) / 60_000));
+  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+  return `${number.format(Math.floor(minutes / 1440))}d`;
+}
+
+async function refreshAlerts() {
+  if (refreshingAlerts || !alertsWidget.isConnected) return;
+  refreshingAlerts = true;
+  try {
+    const response = await fetch("/api/alerts", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok || !Array.isArray(data.alerts)) throw new Error("Unavailable");
+    lastAlertsSnapshot = [data.alerts, data.activeCount, Boolean(data.error)];
+    redrawWatch(watchFilters.alerts);
+  } catch {
+    if (lastAlertsSnapshot) {
+      lastAlertsSnapshot[2] = true;
+      redrawWatch(watchFilters.alerts);
+    } else {
+      el("alerts-summary").textContent = "Unavailable";
+      showRows("alerts-list", [], "Could not load alerts from Level.");
+    }
+  } finally {
+    refreshingAlerts = false;
+  }
+}
+
 function drawChart(id, series, now) {
   const canvas = el(id);
   const width = canvas.clientWidth;
@@ -408,6 +480,7 @@ async function refresh() {
       renderPressure(...watchSnapshot);
       renderOffline(...watchSnapshot);
       renderUptime(...watchSnapshot);
+      redrawWatch(watchFilters.alerts);
     }
     if (inventory.error) throw new Error(inventory.error);
     el("sync").textContent = `Updated ${clock.format(lastInventory)}`;
@@ -454,5 +527,7 @@ refresh();
 setInterval(refresh, 15_000);
 refreshUpdates();
 setInterval(refreshUpdates, 60_000);
-const updateVisibility = new MutationObserver(refreshUpdates);
+refreshAlerts();
+setInterval(refreshAlerts, 60_000);
+const updateVisibility = new MutationObserver(() => { refreshUpdates(); refreshAlerts(); });
 updateVisibility.observe(el("wallboard-grid"), { childList: true });

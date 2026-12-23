@@ -146,6 +146,17 @@
         </header>
         <ol id="updates-list" class="watch-list"><li class="empty">Waiting for update counts…</li></ol>
       </section>
+      <section class="panel watch-panel" data-widget="alerts-watch" aria-labelledby="alerts-title">
+        <header>
+          <h2 id="alerts-title"><span data-widget-title>Recent alerts</span></h2>
+          <div class="watch-filters" role="group" aria-label="Filter alerts by device type">
+            <label><input id="alerts-servers" type="checkbox" checked disabled> Servers</label>
+            <label><input id="alerts-workstations" type="checkbox" checked disabled> Workstations</label>
+          </div>
+          <span id="alerts-summary" role="status">Checking Level…</span>
+        </header>
+        <ol id="alerts-list" class="watch-list"><li class="empty">Waiting for alerts…</li></ol>
+      </section>
     </div>
     </div>
     <p id="wallboard-empty" hidden>No widgets on the wallboard. Open Settings to add one.</p>

@@ -36,14 +36,17 @@
     "utilization-watch":   { x: 1, y: 2, w: 1, h: 1 },
     "uptime-watch":        { x: 2, y: 2, w: 1, h: 1 },
     "updates-watch":       { x: 3, y: 2, w: 1, h: 1 },
+    "alerts-watch":        { x: 3, y: 2, w: 1, h: 1 },
   };
+  // Available from Settings but not on the stock board, which is already full.
+  const offByDefault = new Set(["alerts-watch"]);
   const ids = Object.keys(defaults);
   const workstationIds = ["workstation-online", "workstation-offline"];
   const headerIds = new Set([...header.children].map((node) => node.dataset.widget));
   const inHeader = (id) => headerIds.has(id);
   for (const id of ids) {
     defaults[id].title = widgets[id].querySelector("[data-widget-title]").textContent.trim();
-    defaults[id].visible = true;
+    defaults[id].visible = !offByDefault.has(id);
   }
 
   const formerTitles = {
@@ -116,7 +119,7 @@
   }
 
   function migrate(stored, browserOnly = false) {
-    const optional = ["uptime-watch", "updates-watch", "update-count", ...workstationIds];
+    const optional = ["uptime-watch", "updates-watch", "update-count", "alerts-watch", ...workstationIds];
     const oldIds = ids.filter((id) => (optional.includes(id) ? Boolean(stored?.[id])
       : !browserOnly || !inHeader(id)));
     if (!stored || !oldIds.every((id) => {
@@ -151,7 +154,7 @@
         return Object.fromEntries(ids.map((key) => [key, {
           ...defaults[key],
           title: stored[key]?.title || defaults[key].title,
-          visible: stored[key]?.visible ?? true,
+          visible: stored[key]?.visible ?? defaults[key].visible,
         }]));
       }
       migrated[id] = slot;
@@ -421,7 +424,7 @@
   }
 
   function addWidget(id) {
-    const widget = defaultLayout[id];
+    const { visible, ...widget } = defaults[id];
     const horizontal = inHeader(id);
     const occupied = Object.entries(draft).filter(([other]) => inHeader(other) === horizontal)
       .map(([, rect]) => rect);

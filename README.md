@@ -5,6 +5,7 @@ Level-Dash is a local wallboard for [Level RMM](https://level.io), built by Enge
 - **Fleet health** shows separate online and offline counts for servers and workstations, plus a server-first list of offline devices.
 - **Trends** show server and workstation connectivity and peak CPU, RAM, and disk usage across online devices over the last 15 minutes.
 - **Watch lists** show the busiest devices, longest uptimes, and devices with the most pending updates. Several cards support independent server and workstation filters.
+- **Recent alerts** lists active Level alerts first, by severity, followed by the most recently resolved ones. It isn't on the default board; add it from the gear menu after making room.
 
 ![Level-Dash wallboard showing a fictional fleet, utilization charts, and update counts](docs/wallboard-demo.png)
 
@@ -72,7 +73,7 @@ python3 server.py 2>&1 | tee level-dash.log
 
 ## Local access and data
 
-- The server listens on IPv4 loopback (`127.0.0.1`) and uses the local Level CLI session for read-only inventory and update lookups. Fleet visibility follows that session's permissions.
+- The server listens on IPv4 loopback (`127.0.0.1`) and uses the local Level CLI session for read-only inventory, update, and alert lookups. Fleet visibility follows that session's permissions.
 - The wallboard shows live device names, groups, and metrics. This app has no separate dashboard login. Run it on a trusted computer and keep it on loopback. Avoid publishing the listener through a reverse proxy or port forward.
 - The server samples the fleet about once a minute and retains 15 minutes of aggregate chart data in memory. Browser reloads reuse the charts. Restarting the server clears the chart history.
 - The layout and filter selections are saved under `$XDG_CONFIG_HOME/level-dash/`, or `~/.config/level-dash/` by default. Level session credentials and fleet snapshots are outside the source repository. Keep local settings and screenshots of live fleets out of shared commits.
