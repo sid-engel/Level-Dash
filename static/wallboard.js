@@ -280,6 +280,7 @@ function renderUpdateCount(devices, stale) {
 
 function renderUpdates(devices, stale) {
   const watch = watchFilters.updates;
+  const summaries = watchSnapshot?.[1];
   const pending = pendingUpdates(devices, watch)
     .sort((a, b) => b.availableCount - a.availableCount || nameOrder(a.name, b.name));
   const total = updateTotal(pending);
@@ -291,7 +292,12 @@ function renderUpdates(devices, stale) {
   const rows = pending.slice(0, displayed).map((device) => {
     const row = node("li", "");
     const count = node("strong", `${number.format(device.availableCount)} pending`, "update-count");
-    row.append(deviceLabel(device, device.type), count);
+    const at = Date.parse(summaries?.[device.id]?.lastSeenAt);
+    const seen = node("span", `Last seen: ${timeAgo(at)}`, "update-last-seen");
+    if (Number.isFinite(at) && at > 0) seen.title = new Date(at).toLocaleString();
+    const status = node("div", "", "update-status");
+    status.append(count, seen);
+    row.append(deviceLabel(device, device.type), status);
     return row;
   });
   showRows("updates-list", rows, watchEmpty(watch, "No available updates for matching devices."));
@@ -480,6 +486,7 @@ async function refresh() {
       renderPressure(...watchSnapshot);
       renderOffline(...watchSnapshot);
       renderUptime(...watchSnapshot);
+      redrawWatch(watchFilters.updates);
       redrawWatch(watchFilters.alerts);
     }
     if (inventory.error) throw new Error(inventory.error);

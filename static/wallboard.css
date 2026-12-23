@@ -340,6 +340,14 @@ footer { font-size: .82rem; padding-top: 12px; }
 
 #updates-summary { display: inline; color: var(--muted); font-size: clamp(.64rem, 7cqh, .85rem); }
 #updates-summary.stale { color: var(--warn); }
+.update-status { display: grid; min-width: 0; text-align: right; }
+.update-last-seen {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: clamp(.63rem, min(7.5cqh, 4.5cqw), .9rem);
+}
 .update-count {
   color: var(--warn);
   font-size: clamp(.69rem, min(9.5cqh, 5.6cqw), 1.25rem);

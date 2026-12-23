@@ -28,7 +28,7 @@ ASSETS = {
 FIELDS = ("id", "name", "group", "online")
 DETAIL_FIELDS = ("online", "type", "lastSeenAt", "uptimeStartedAt", "lastRebootAt")
 USAGE_FIELDS = ("cpuPercent", "memoryPercent", "diskUsedBytes", "diskSizeBytes")
-UPDATE_FIELDS = ("name", "group", "type", "availableCount")
+UPDATE_FIELDS = ("id", "name", "group", "type", "availableCount")
 ALERT_FIELDS = ("id", "severity", "name", "deviceId", "device", "resolved", "startedAt", "resolvedAt")
 SEVERITIES = {"INFORMATION", "WARNING", "CRITICAL", "EMERGENCY"}
 
